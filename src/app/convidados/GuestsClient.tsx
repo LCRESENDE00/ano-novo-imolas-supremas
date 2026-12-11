@@ -56,7 +56,11 @@ export function GuestsClient({ userId, isAdmin, myName }: { userId: string; isAd
     if (error) throw error;
     if (g.phone) {
       const { error: e2 } = await supabase.from("guest_contacts").insert({ guest_id: data.id, phone: normalizePhone(g.phone) });
-      if (e2) throw e2;
+      if (e2) {
+        // Desfaz o convidado para não deixar duplicado quando a pessoa tentar de novo.
+        await supabase.from("guests").delete().eq("id", data.id);
+        throw new Error(`${g.name}: não foi possível salvar o WhatsApp.`);
+      }
     }
   }
 
@@ -77,10 +81,21 @@ export function GuestsClient({ userId, isAdmin, myName }: { userId: string; isAd
         toInsert.push({ ...p.data, notes: "", is_self: false });
       }
       if (!toInsert.length) throw new Error("Adicione pelo menos um convidado.");
-      for (const g of toInsert) await insertGuest(g);
+      let saved = 0;
+      try {
+        for (const g of toInsert) {
+          await insertGuest(g);
+          saved++;
+        }
+      } finally {
+        // Tira da tela só quem já foi salvo, para uma nova tentativa não duplicar ninguém.
+        if (saved > 0) {
+          const savedRows = toInsert.slice(0, saved).filter((g) => !g.is_self).length;
+          setRows((rs) => rs.filter((r) => r.name.trim()).slice(savedRows));
+          load();
+        }
+      }
       toast.success(`${toInsert.length} ${toInsert.length > 1 ? "pessoas cadastradas" : "pessoa cadastrada"} ✨`);
-      setRows([]);
-      load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao cadastrar.");
     } finally {

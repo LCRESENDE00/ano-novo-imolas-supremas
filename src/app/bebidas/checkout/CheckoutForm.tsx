@@ -6,6 +6,7 @@ import { CheckCircle2, Copy, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { uploadToBucket } from "@/lib/upload-client";
 import { LIMITS } from "@/lib/filetype";
+import { contributionSchema, firstError } from "@/lib/validation";
 import { brl } from "@/lib/utils";
 import { Spinner } from "@/components/ui";
 
@@ -31,16 +32,23 @@ export function CheckoutForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return toast.error("Anexe o comprovante PIX.");
+    // Valida os dados antes de subir o arquivo, para não deixar comprovantes soltos no Storage.
+    const check = contributionSchema.omit({ receiptPath: true }).safeParse({ ...form, drinkIds: drinks.map((d) => d.id) });
+    if (!check.success) return toast.error(firstError(check.error));
     setLoading(true);
+    let receiptPath: string | null = null;
     try {
-      const receiptPath = await uploadToBucket(supabase, "receipts", file, ["image/jpeg", "image/png", "image/webp", "application/pdf"], LIMITS.receipt);
+      receiptPath = await uploadToBucket(supabase, "receipts", file, ["image/jpeg", "image/png", "image/webp", "application/pdf"], LIMITS.receipt);
       const res = await fetch("/api/contributions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, receiptPath, drinkIds: drinks.map((d) => d.id) }),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Erro ao enviar.");
+      if (!res.ok) {
+        await supabase.storage.from("receipts").remove([receiptPath]);
+        throw new Error(body.error ?? "Erro ao enviar.");
+      }
       setDone(true);
       toast.success("Comprovante enviado! Pagamento aguardando confirmação.");
     } catch (err) {

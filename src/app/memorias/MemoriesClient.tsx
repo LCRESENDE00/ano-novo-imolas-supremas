@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { uploadToBucket } from "@/lib/upload-client";
 import { LIMITS } from "@/lib/filetype";
 import { dateTime } from "@/lib/utils";
-import { useLikes } from "@/lib/useLikes";
+import { fetchAll, useLikes } from "@/lib/useLikes";
 import { LikeButton } from "@/components/LikeButton";
 import { EmptyState, Spinner } from "@/components/ui";
 import type { Memory } from "@/lib/memories";
@@ -31,7 +31,9 @@ export function MemoriesClient({ memories, userId, isAdmin }: { memories: Memory
 
   useEffect(() => {
     likes.load();
-    supabase.from("memory_comments").select("*").order("created_at").then(({ data }) => setComments((data as Comment[]) ?? []));
+    fetchAll<Comment>((from, to) => supabase.from("memory_comments").select("*").order("created_at").order("id").range(from, to))
+      .then(setComments)
+      .catch(() => toast.error("Erro ao carregar comentários."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, memories]);
 

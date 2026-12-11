@@ -29,6 +29,8 @@ type Props = {
   ideas: Idea[];
   emailLog: EmailLog[];
   notificationEmails: string;
+  inviteCode: string;
+  envInviteSet: boolean;
   envNotificationEmails: string;
   emailConfigured: boolean;
   settings: Record<string, string>;
@@ -36,7 +38,7 @@ type Props = {
   stats: Record<string, number>;
 };
 
-const TABS = ["Pagamentos", "Participantes", "Votações", "Memórias", "Ideias", "Lojas e PIX", "Site", "E-mails"] as const;
+const TABS = ["Pagamentos", "Participantes", "Votações", "Memórias", "Ideias", "Lojas e PIX", "Site", "Acesso", "E-mails"] as const;
 type Tab = (typeof TABS)[number];
 
 export function AdminClient(props: Props) {
@@ -69,7 +71,8 @@ export function AdminClient(props: Props) {
       {tab === "Ideias" && <Ideas ideas={props.ideas} />}
       {tab === "Lojas e PIX" && <StoreSettings settings={props.settings} />}
       {tab === "Site" && <SiteSettings settings={props.settings} />}
-      {tab === "E-mails" && <Emails log={props.emailLog} value={props.notificationEmails} envValue={props.envNotificationEmails} configured={props.emailConfigured} />}
+      {tab === "Acesso" && <Access value={props.inviteCode} envSet={props.envInviteSet} />}
+      {tab === "E-mails" &&<Emails log={props.emailLog} value={props.notificationEmails} envValue={props.envNotificationEmails} configured={props.emailConfigured} />}
     </div>
   );
 }
@@ -438,6 +441,38 @@ function SiteSettings({ settings }: { settings: Record<string, string> }) {
       <div className="flex gap-2">
         <input className="input" placeholder="Crédito / licença (ex.: Foto: Fulano — uso autorizado)" value={credit} onChange={(e) => setCredit(e.target.value)} aria-label="Crédito das fotos" />
         <button className="btn-gold" onClick={saveCredit}>Salvar</button>
+      </div>
+    </div>
+  );
+}
+
+function Access({ value, envSet }: { value: string; envSet: boolean }) {
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
+  const [code, setCode] = useState(value);
+  async function save() {
+    const v = code.trim();
+    if (v && v.length < 4) return toast.error("Use um código com pelo menos 4 caracteres.");
+    const { error } = await supabase.from("admin_settings").upsert({ key: "invite_code", value: v, updated_at: new Date().toISOString() });
+    if (error) return toast.error("Erro ao salvar.");
+    toast.success(v ? "Código de convite salvo." : "Código removido.");
+    router.refresh();
+  }
+  const active = Boolean(code.trim()) || envSet;
+  return (
+    <div className="card max-w-2xl space-y-3">
+      <h2 className="section-title text-xl">Código de convite</h2>
+      <p className="text-sm text-silver">
+        Só entra no site quem digitar este código junto com nome e e-mail. Mande o código no grupo da festa.
+        Sem código, qualquer pessoa com o endereço do site consegue entrar e ver convidados e memórias.
+      </p>
+      <div className={cn("rounded-xl p-3 text-sm", active ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200")}>
+        {active ? "✅ Entrada protegida por código." : "⚠️ Entrada livre: defina um código."}
+        {!code.trim() && envSet && " (usando a variável INVITE_CODE)"}
+      </div>
+      <div className="flex gap-2">
+        <input className="input" placeholder="ex.: IMOLA2027" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Código de convite" />
+        <button className="btn-gold" onClick={save}>Salvar</button>
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ insert into public.app_settings (key, value) values
   ('musa_credit', '')
 on conflict (key) do nothing;
 
-insert into public.admin_settings (key, value) values ('notification_emails', '')
+insert into public.admin_settings (key, value) values ('notification_emails', ''), ('invite_code', '')
 on conflict (key) do nothing;
 
 -- Primeira votação (pode ser editada/removida pelo painel admin)

@@ -11,7 +11,7 @@ lista de convidados, playlist colaborativa, galeria de fotos e vídeos, ideias, 
 
 | Aba | O que faz |
 | --- | --- |
-| **Entrada** | Sem senha e sem cadastro: nome + e-mail, e a pessoa recebe um link de acesso por e-mail. |
+| **Entrada** | Sem senha e sem cadastro: nome + e-mail + código de convite, e a pessoa recebe um link de acesso por e-mail. |
 | **Início** | Nome da festa, contagem regressiva, confirmados, total arrecadado, itens no carrinho, últimas atualizações e atalhos. |
 | **Bebidas** | Links das 2 lojas, adicionar bebida (nome, imagem, preço, quantidade, loja), subtotal automático, alterar quantidade, remover, total, divisão entre participantes, autor de cada item. |
 | **Checkout** | Nome, e-mail, WhatsApp, valor e upload do comprovante PIX (imagem/PDF). Registra o pedido como **Pendente**. Nenhuma cobrança é feita pelo site. |
@@ -63,12 +63,19 @@ cp .env.example .env.local
    - `service_role` → `SUPABASE_SERVICE_ROLE_KEY` (**secreta**, nunca exponha)
 5. Em **Authentication → URL Configuration**:
    - *Site URL*: `http://localhost:3000` (depois troque pela URL da Vercel)
-   - *Redirect URLs*: adicione `http://localhost:3000/auth/callback` e `https://SEU-SITE.vercel.app/auth/callback`
-6. **Entrada sem senha (link mágico):** ninguém cria conta nem senha. A pessoa coloca nome e e-mail e recebe um link de acesso.
-   Em **Authentication → Providers → Email**, deixe *Email* habilitado.
-   **Importante:** o envio padrão do Supabase permite pouquíssimos e-mails por hora. Configure o SMTP do Resend em
-   **Authentication → Emails → SMTP Settings**: host `smtp.resend.com`, porta `465`, usuário `resend`, senha = sua `RESEND_API_KEY`, remetente = o mesmo domínio verificado no Resend.
-   (Opcional) Em **Authentication → Emails → Templates → Magic Link**, troque o texto para português.
+   - *Redirect URLs*: adicione `http://localhost:3000/**` e `https://SEU-SITE.vercel.app/**`
+6. **Entrada sem senha (link mágico):** ninguém cria conta nem senha. A pessoa coloca nome, e-mail e o código de convite e recebe um link de acesso.
+   - Em **Authentication → Providers → Email**, deixe *Email* habilitado.
+   - Em **Authentication → Sign In / Providers**, **desligue "Allow new users to sign up"**. O site cria o acesso pelo servidor, só depois de conferir o código de convite. Assim ninguém entra direto pela API do Supabase.
+   - **Template do e-mail (obrigatório para funcionar em qualquer aparelho):** em **Authentication → Emails → Templates → Magic Link**, use:
+     ```html
+     <h2>Ano Novo das Imolas Supremas 🥂</h2>
+     <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Entrar na festa</a></p>
+     ```
+     Com esse link, a pessoa pode pedir o acesso no computador e abrir o e-mail no celular, inclusive no navegador interno do Gmail ou WhatsApp.
+   - **SMTP:** o envio padrão do Supabase permite pouquíssimos e-mails por hora. Configure o SMTP do Resend em
+     **Authentication → Emails → SMTP Settings**: host `smtp.resend.com`, porta `465`, usuário `resend`, senha = sua `RESEND_API_KEY`, remetente = o mesmo domínio verificado no Resend.
+   - **Código de convite:** defina em **/admin → Acesso** (ou na variável `INVITE_CODE`) e mande no grupo da festa. Sem código, qualquer pessoa com o endereço do site consegue entrar.
 7. Plano gratuito do Supabase: o limite global de upload é 50 MB, que já é o limite dos vídeos.
 
 ### 4. Tornar-se administrador

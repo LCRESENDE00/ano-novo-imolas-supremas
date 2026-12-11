@@ -102,7 +102,11 @@ export function DrinksClient({ userId, isAdmin, stores, defaultSplit }: { userId
     const { error } = await supabase.from("drinks").delete().eq("id", d.id);
     if (error) return toast.error("Não foi possível remover.");
     toast.success("Item removido.");
-    selected.delete(d.id);
+    setSelected((s) => {
+      const n = new Set(s);
+      n.delete(d.id);
+      return n;
+    });
     load();
   }
 

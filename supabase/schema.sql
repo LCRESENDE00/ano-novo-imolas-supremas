@@ -1,10 +1,24 @@
 -- ════════════════════════════════════════════════════════════════
 -- ANO NOVO DAS IMOLAS SUPREMAS — schema completo (Supabase / Postgres)
--- Rode este arquivo inteiro no SQL Editor do Supabase (uma vez).
+-- Rode este arquivo inteiro no SQL Editor do Supabase. Pode ser rodado de novo
+-- (para atualizar) sem apagar dados: as políticas são recriadas e as tabelas preservadas.
 -- Em seguida rode supabase/seed.sql (ideias de brindes e configurações).
+-- Use um projeto Supabase dedicado à festa: o bloco abaixo recria TODAS as políticas do schema public.
 -- ════════════════════════════════════════════════════════════════
 
 create extension if not exists pgcrypto;
+
+-- Remove políticas anteriores para que o arquivo possa ser executado mais de uma vez.
+do $$
+declare r record;
+begin
+  for r in select policyname, tablename from pg_policies where schemaname = 'public' loop
+    execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
+  end loop;
+  for r in select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'storage: %' loop
+    execute format('drop policy if exists %I on storage.objects', r.policyname);
+  end loop;
+end $$;
 
 -- ───────────────────────── PERFIS ─────────────────────────
 create table if not exists public.profiles (
@@ -31,7 +45,7 @@ begin
 end $$;
 
 drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created after insert on auth.users
+create or replace trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
 alter table public.profiles enable row level security;
@@ -101,11 +115,11 @@ create table if not exists public.drinks (
   author_name text,
   created_at timestamptz not null default now()
 );
-create trigger drinks_author before insert on public.drinks for each row execute function public.set_author();
+create or replace trigger drinks_author before insert on public.drinks for each row execute function public.set_author();
 alter table public.drinks enable row level security;
 create policy "bebidas: participantes leem" on public.drinks for select to authenticated using (true);
 create policy "bebidas: participantes adicionam" on public.drinks for insert to authenticated with check (user_id = auth.uid());
-create policy "bebidas: dono ou admin altera" on public.drinks for update using (user_id = auth.uid() or public.is_admin());
+create policy "bebidas: dono ou admin altera" on public.drinks for update using (user_id = auth.uid() or public.is_admin()) with check (user_id = auth.uid() or public.is_admin());
 create policy "bebidas: dono ou admin remove" on public.drinks for delete using (user_id = auth.uid() or public.is_admin());
 
 -- ───────────────────────── CONTRIBUIÇÕES / PIX ─────────────────────────
@@ -153,7 +167,7 @@ create table if not exists public.guests (
   author_name text,
   created_at timestamptz not null default now()
 );
-create trigger guests_author before insert on public.guests for each row execute function public.set_author();
+create or replace trigger guests_author before insert on public.guests for each row execute function public.set_author();
 
 -- Telefones ficam numa tabela separada, visível só para quem cadastrou e para o admin.
 create table if not exists public.guest_contacts (
@@ -171,14 +185,14 @@ begin
   update public.guests set phone_hint = '•••• ' || right(new.phone, 4) where id = new.guest_id;
   return new;
 end $$;
-create trigger guest_contacts_hint after insert or update or delete on public.guest_contacts
+create or replace trigger guest_contacts_hint after insert or update or delete on public.guest_contacts
   for each row execute function public.set_phone_hint();
 
 alter table public.guests enable row level security;
 alter table public.guest_contacts enable row level security;
 create policy "convidados: participantes leem" on public.guests for select to authenticated using (true);
 create policy "convidados: participantes cadastram" on public.guests for insert to authenticated with check (user_id = auth.uid());
-create policy "convidados: dono ou admin altera" on public.guests for update using (user_id = auth.uid() or public.is_admin());
+create policy "convidados: dono ou admin altera" on public.guests for update using (user_id = auth.uid() or public.is_admin()) with check (user_id = auth.uid() or public.is_admin());
 create policy "convidados: dono ou admin remove" on public.guests for delete using (user_id = auth.uid() or public.is_admin());
 create policy "contatos: dono ou admin" on public.guest_contacts for all using (
   public.is_admin() or exists (select 1 from public.guests g where g.id = guest_id and g.user_id = auth.uid())
@@ -197,7 +211,7 @@ create table if not exists public.songs (
   author_name text,
   created_at timestamptz not null default now()
 );
-create trigger songs_author before insert on public.songs for each row execute function public.set_author();
+create or replace trigger songs_author before insert on public.songs for each row execute function public.set_author();
 create table if not exists public.song_likes (
   song_id uuid references public.songs on delete cascade,
   user_id uuid default auth.uid() references public.profiles on delete cascade,
@@ -223,7 +237,7 @@ create table if not exists public.ideas (
   author_name text,
   created_at timestamptz not null default now()
 );
-create trigger ideas_author before insert on public.ideas for each row execute function public.set_author();
+create or replace trigger ideas_author before insert on public.ideas for each row execute function public.set_author();
 create table if not exists public.idea_likes (
   idea_id uuid references public.ideas on delete cascade,
   user_id uuid default auth.uid() references public.profiles on delete cascade,
@@ -252,7 +266,7 @@ create table if not exists public.memories (
   hidden boolean not null default false,
   created_at timestamptz not null default now()
 );
-create trigger memories_author before insert on public.memories for each row execute function public.set_author();
+create or replace trigger memories_author before insert on public.memories for each row execute function public.set_author();
 create table if not exists public.memory_likes (
   memory_id uuid references public.memories on delete cascade,
   user_id uuid default auth.uid() references public.profiles on delete cascade,
@@ -266,7 +280,7 @@ create table if not exists public.memory_comments (
   author_name text,
   created_at timestamptz not null default now()
 );
-create trigger memory_comments_author before insert on public.memory_comments for each row execute function public.set_author();
+create or replace trigger memory_comments_author before insert on public.memory_comments for each row execute function public.set_author();
 alter table public.memories enable row level security;
 alter table public.memory_likes enable row level security;
 alter table public.memory_comments enable row level security;
@@ -331,7 +345,7 @@ begin
   end if;
   return new;
 end $$;
-create trigger polls_guard before update on public.polls for each row execute function public.guard_poll_status();
+create or replace trigger polls_guard before update on public.polls for each row execute function public.guard_poll_status();
 
 create or replace function public.cast_vote(p_poll uuid, p_candidate uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -450,12 +464,28 @@ begin
   end case;
   return new;
 end $$;
-create trigger drinks_activity after insert on public.drinks for each row execute function public.activity_trigger();
-create trigger guests_activity after insert on public.guests for each row execute function public.activity_trigger();
-create trigger songs_activity after insert on public.songs for each row execute function public.activity_trigger();
-create trigger ideas_activity after insert on public.ideas for each row execute function public.activity_trigger();
-create trigger memories_activity after insert on public.memories for each row execute function public.activity_trigger();
-create trigger polls_activity after insert or update on public.polls for each row execute function public.activity_trigger();
+create or replace trigger drinks_activity after insert on public.drinks for each row execute function public.activity_trigger();
+create or replace trigger guests_activity after insert on public.guests for each row execute function public.activity_trigger();
+create or replace trigger songs_activity after insert on public.songs for each row execute function public.activity_trigger();
+create or replace trigger ideas_activity after insert on public.ideas for each row execute function public.activity_trigger();
+create or replace trigger memories_activity after insert on public.memories for each row execute function public.activity_trigger();
+create or replace trigger polls_activity after insert or update on public.polls for each row execute function public.activity_trigger();
+
+-- ───────────────────────── AUTORIA IMUTÁVEL ─────────────────────────
+-- Em qualquer UPDATE, mantém o dono e o nome do autor originais (ninguém "assina" por outra pessoa).
+create or replace function public.keep_author()
+returns trigger language plpgsql as $$
+begin
+  new.user_id := old.user_id;
+  new.author_name := old.author_name;
+  return new;
+end $$;
+create or replace trigger drinks_keep_author before update on public.drinks for each row execute function public.keep_author();
+create or replace trigger guests_keep_author before update on public.guests for each row execute function public.keep_author();
+create or replace trigger songs_keep_author before update on public.songs for each row execute function public.keep_author();
+create or replace trigger ideas_keep_author before update on public.ideas for each row execute function public.keep_author();
+create or replace trigger memories_keep_author before update on public.memories for each row execute function public.keep_author();
+create or replace trigger memory_comments_keep_author before update on public.memory_comments for each row execute function public.keep_author();
 
 -- ───────────────────────── STORAGE ─────────────────────────
 -- receipts: comprovantes PIX (privado) · memories: fotos/vídeos (privado) · public-images: bebidas e fotos do site (público)

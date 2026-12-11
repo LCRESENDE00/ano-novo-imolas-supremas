@@ -52,9 +52,14 @@ export async function POST(request: NextRequest) {
     const { data: drinks } = await admin.from("drinks").select("id, name, quantity, unit_price").in("id", input.drinkIds);
     items = (drinks ?? []).map((d) => ({ drink_name: d.name, quantity: d.quantity, unit_price: Number(d.unit_price) }));
     if (drinks?.length) {
-      await admin
+      const { error: itemsError } = await admin
         .from("contribution_items")
         .insert(drinks.map((d) => ({ contribution_id: contribution.id, drink_id: d.id, drink_name: d.name, quantity: d.quantity, unit_price: d.unit_price })));
+      if (itemsError) {
+        console.error(itemsError);
+        await admin.from("contributions").delete().eq("id", contribution.id);
+        return jsonError("Não foi possível registrar as bebidas da contribuição. Tente novamente.", 500);
+      }
     }
   }
 

@@ -37,6 +37,8 @@ export default async function AdminPage() {
         ideas={ideas.data ?? []}
         emailLog={emailLog.data ?? []}
         notificationEmails={(adminSettings.data ?? []).find((s) => s.key === "notification_emails")?.value ?? ""}
+        inviteCode={(adminSettings.data ?? []).find((s) => s.key === "invite_code")?.value ?? ""}
+        envInviteSet={Boolean(process.env.INVITE_CODE)}
         envNotificationEmails={process.env.ADMIN_NOTIFICATION_EMAILS ?? ""}
         emailConfigured={Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)}
         settings={settings}
