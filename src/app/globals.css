@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-night text-neutral-100 font-sans antialiased;
+  background-image:
+    radial-gradient(ellipse at top, rgba(212, 175, 55, 0.10), transparent 55%),
+    radial-gradient(ellipse at bottom right, rgba(192, 192, 200, 0.06), transparent 50%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+@layer components {
+  .gold-text {
+    @apply bg-clip-text text-transparent animate-shimmer;
+    background-image: linear-gradient(90deg, #a8862a, #f1d77a, #d4af37, #fff4c9, #a8862a);
+    background-size: 200% auto;
+  }
+  .card {
+    @apply rounded-2xl border border-white/10 bg-night-800/80 p-5 shadow-lg shadow-black/30 backdrop-blur;
+  }
+  .card-hover {
+    @apply transition duration-300 hover:-translate-y-0.5 hover:border-gold/40;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition
+      disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70;
+  }
+  .btn-gold {
+    @apply btn bg-gradient-to-r from-gold-dark via-gold to-gold-light text-night hover:brightness-110;
+  }
+  .btn-ghost {
+    @apply btn border border-white/15 text-neutral-200 hover:border-gold/50 hover:text-gold-light;
+  }
+  .btn-danger {
+    @apply btn border border-red-500/40 text-red-300 hover:bg-red-500/10;
+  }
+  .input {
+    @apply w-full rounded-xl border border-white/10 bg-night-700 px-3.5 py-2.5 text-sm text-neutral-100 placeholder:text-neutral-500
+      focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-gold/20;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-silver;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium;
+  }
+  .section-title {
+    @apply font-display text-2xl text-gold-light;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
