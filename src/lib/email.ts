@@ -1,4 +1,5 @@
 import "server-only";
+import nodemailer from "nodemailer";
 import { Resend } from "resend";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { brl, dateTime } from "./utils";
@@ -20,7 +21,28 @@ function layout(title: string, body: string) {
   </div></body></html>`;
 }
 
-/** Envia um e-mail real via Resend e registra o resultado em email_log. Nunca simula envio. */
+/** Serviço de envio configurado: Gmail (senha de app) tem prioridade; senão, Resend (domínio próprio). */
+export function emailProvider(): "gmail" | "resend" | null {
+  if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return "gmail";
+  if (process.env.RESEND_API_KEY && process.env.EMAIL_FROM) return "resend";
+  return null;
+}
+
+/** Entrega pelo serviço configurado. Devolve a mensagem de erro, ou null se o envio foi aceito. */
+async function deliver(provider: "gmail" | "resend", to: string[], subject: string, html: string): Promise<string | null> {
+  if (provider === "gmail") {
+    const user = process.env.GMAIL_USER!;
+    // O Google mostra a senha de app em blocos separados por espaço; o SMTP quer sem espaços.
+    const pass = process.env.GMAIL_APP_PASSWORD!.replace(/\s/g, "");
+    const transport = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+    await transport.sendMail({ from: { name: "Imolas Supremas", address: user }, to, subject, html });
+    return null;
+  }
+  const { error } = await new Resend(process.env.RESEND_API_KEY!).emails.send({ from: process.env.EMAIL_FROM!, to, subject, html });
+  return error ? error.message : null;
+}
+
+/** Envia um e-mail real (Gmail ou Resend) e registra o resultado em email_log. Nunca simula envio. */
 export async function sendEmail(
   admin: SupabaseClient,
   msg: { to: string[]; subject: string; html: string; kind: string },
@@ -28,16 +50,15 @@ export async function sendEmail(
   const recipients = msg.to.map((t) => t.trim()).filter(Boolean);
   if (recipients.length === 0) return { status: "nao_configurado", error: "Nenhum destinatário." };
 
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
+  const provider = emailProvider();
   let result: SendResult;
 
-  if (!key || !from) {
-    result = { status: "nao_configurado", error: "RESEND_API_KEY/EMAIL_FROM não configurados." };
+  if (!provider) {
+    result = { status: "nao_configurado", error: "Envio não configurado: defina GMAIL_USER/GMAIL_APP_PASSWORD ou RESEND_API_KEY/EMAIL_FROM." };
   } else {
     try {
-      const { error } = await new Resend(key).emails.send({ from, to: recipients, subject: msg.subject, html: msg.html });
-      result = error ? { status: "falhou", error: error.message } : { status: "enviado" };
+      const error = await deliver(provider, recipients, msg.subject, msg.html);
+      result = error ? { status: "falhou", error } : { status: "enviado" };
     } catch (e) {
       result = { status: "falhou", error: e instanceof Error ? e.message : String(e) };
     }

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/settings";
 import { listMemories } from "@/lib/memories";
+import { emailProvider } from "@/lib/email";
 import { PageHeader } from "@/components/ui";
 import { AdminClient } from "./AdminClient";
 
@@ -40,7 +41,7 @@ export default async function AdminPage() {
         inviteCode={(adminSettings.data ?? []).find((s) => s.key === "invite_code")?.value ?? ""}
         envInviteSet={Boolean(process.env.INVITE_CODE)}
         envNotificationEmails={process.env.ADMIN_NOTIFICATION_EMAILS ?? ""}
-        emailConfigured={Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)}
+        emailConfigured={emailProvider() !== null}
         settings={settings}
         memories={memories}
         stats={stats.data ?? {}}

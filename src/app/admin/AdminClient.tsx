@@ -99,7 +99,7 @@ function Payments({ contributions }: { contributions: Contribution[] }) {
     const body = await res.json();
     setBusy(null);
     if (!res.ok) return toast.error(body.error);
-    const mail = body.email === "enviado" ? "E-mail enviado ao participante." : body.email === "nao_configurado" ? "E-mail não enviado: Resend não configurado." : "Falha ao enviar o e-mail.";
+    const mail = body.email === "enviado" ? "E-mail enviado ao participante." : body.email === "nao_configurado" ? "E-mail não enviado: envio de e-mails não configurado." : "Falha ao enviar o e-mail.";
     toast.success(`Pagamento ${status}. ${mail}`);
     router.refresh();
   }
@@ -494,7 +494,7 @@ function Emails({ log, value, envValue, configured }: { log: EmailLog[]; value: 
   return (
     <div className="space-y-4">
       <div className={cn("card text-sm", configured ? "border-emerald-500/30" : "border-amber-500/40")}>
-        {configured ? "✅ Envio de e-mails configurado (Resend)." : "⚠️ Envio de e-mails NÃO configurado: defina RESEND_API_KEY e EMAIL_FROM nas variáveis de ambiente (veja o README). Nenhum e-mail é simulado."}
+        {configured ? "✅ Envio de e-mails configurado." : "⚠️ Envio de e-mails NÃO configurado: defina GMAIL_USER e GMAIL_APP_PASSWORD (ou RESEND_API_KEY e EMAIL_FROM) nas variáveis de ambiente (veja o README). Nenhum e-mail é simulado."}
       </div>
       <div className="card max-w-2xl space-y-3">
         <h2 className="section-title text-xl">Quem recebe aviso de novo comprovante</h2>

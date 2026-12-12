@@ -3,7 +3,7 @@
 Plataforma para organizar a festa de Réveillon: carrinho compartilhado de bebidas, contribuições via PIX com comprovante,
 lista de convidados, playlist colaborativa, galeria de fotos e vídeos, ideias, votação secreta da **Imola do Ano** e brindes.
 
-**Stack:** Next.js 15 (App Router) + TypeScript · Tailwind CSS · Supabase (Postgres, Auth, Storage, RLS) · Resend (e-mails) · Vercel.
+**Stack:** Next.js 15 (App Router) + TypeScript · Tailwind CSS · Supabase (Postgres, Auth, Storage, RLS) · Gmail ou Resend (e-mails) · Vercel.
 
 ---
 
@@ -37,7 +37,7 @@ lista de convidados, playlist colaborativa, galeria de fotos e vídeos, ideias, 
 - **Uploads:** buckets com limite de tamanho e tipos MIME; cada usuário só grava na própria pasta. Depois do upload, o servidor lê os **primeiros bytes reais** do arquivo (magic bytes) e rejeita/apaga HTML, SVG, executáveis ou arquivos acima do limite. Comprovantes e memórias ficam em buckets **privados** e são abertos via links assinados temporários.
 - Chave `service_role` usada **somente** em rotas de servidor, após checar a sessão.
 - Cabeçalhos de segurança (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) em `next.config.mjs`.
-- E-mails **nunca são simulados**: se o Resend não estiver configurado, o envio fica registrado como "não configurado" no log do admin.
+- E-mails **nunca são simulados**: se nem Gmail nem Resend estiverem configurados, o envio fica registrado como "não configurado" no log do admin.
 
 ---
 
@@ -54,7 +54,7 @@ cp .env.example .env.local
 ```
 
 ### 3. Supabase
-1. Crie um projeto em **supabase.com → New project**.
+1. Crie um projeto em **supabase.com → New project**. Na criação, deixe marcado **"Grant API access to new tables automatically"**: o schema conta com esse acesso padrão e protege cada tabela com RLS.
 2. Abra **SQL Editor → New query**, cole todo o conteúdo de `supabase/schema.sql` e execute.
 3. Em seguida, execute `supabase/seed.sql` (ideias de brindes, chaves de configuração e a votação "Imola do Ano").
 4. Em **Project Settings → API**, copie para o `.env.local`:
@@ -73,8 +73,8 @@ cp .env.example .env.local
      <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Entrar na festa</a></p>
      ```
      Com esse link, a pessoa pode pedir o acesso no computador e abrir o e-mail no celular, inclusive no navegador interno do Gmail ou WhatsApp.
-   - **SMTP:** o envio padrão do Supabase permite pouquíssimos e-mails por hora. Configure o SMTP do Resend em
-     **Authentication → Emails → SMTP Settings**: host `smtp.resend.com`, porta `465`, usuário `resend`, senha = sua `RESEND_API_KEY`, remetente = o mesmo domínio verificado no Resend.
+   - **SMTP (obrigatório):** o envio padrão do Supabase só entrega para membros da organização, poucos e-mails por hora, e não deixa editar o template acima. Configure um SMTP próprio em
+     **Authentication → Emails → SMTP Settings**: com Gmail, veja o passo 5; com Resend, host `smtp.resend.com`, porta `465`, usuário `resend`, senha = sua `RESEND_API_KEY`, remetente = o mesmo domínio verificado no Resend.
    - **Código de convite:** defina em **/admin → Acesso** (ou na variável `INVITE_CODE`) e mande no grupo da festa. Sem código, qualquer pessoa com o endereço do site consegue entrar.
 7. Plano gratuito do Supabase: o limite global de upload é 50 MB, que já é o limite dos vídeos.
 
@@ -85,11 +85,20 @@ update public.profiles set role = 'admin' where email = 'seu-email@exemplo.com';
 ```
 A partir daí, outros admins podem ser promovidos pelo painel **/admin → Participantes**.
 
-### 5. Resend (e-mails reais)
+### 5. E-mails reais (Gmail ou Resend)
+Escolha uma opção. Se as duas estiverem preenchidas, o Gmail tem prioridade.
+
+**Opção A — Gmail (sem domínio próprio)**
+1. Na conta do Gmail que vai enviar, ative a verificação em duas etapas e crie uma **senha de app** em [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
+2. Defina `GMAIL_USER` (o endereço do Gmail) e `GMAIL_APP_PASSWORD` (a senha de app). Limite do Gmail: cerca de 500 e-mails por dia.
+3. No Supabase, em **Authentication → Emails → SMTP Settings**, use a mesma conta: host `smtp.gmail.com`, porta `465`, usuário = o endereço do Gmail, senha = a senha de app, remetente = o mesmo endereço.
+
+**Opção B — Resend (com domínio próprio)**
 1. Em **resend.com → API Keys**, crie uma chave → `RESEND_API_KEY`.
 2. Em **Domains**, verifique seu domínio e use um remetente dele em `EMAIL_FROM` (ex.: `Imolas Supremas <festa@seudominio.com>`).
-   Para testar sem domínio, use `Imolas Supremas <onboarding@resend.dev>`. Nesse modo o Resend só entrega para o e-mail dono da conta.
-3. `ADMIN_NOTIFICATION_EMAILS`: e-mails que recebem aviso de novo comprovante (também editáveis em **/admin → E-mails**).
+   Sem domínio verificado, o Resend só entrega para o e-mail dono da conta.
+
+`ADMIN_NOTIFICATION_EMAILS`: e-mails que recebem aviso de novo comprovante (também editáveis em **/admin → E-mails**).
 
 E-mails enviados:
 - **Para o admin**, quando um comprovante é enviado.
@@ -124,7 +133,7 @@ npm run build
 supabase/schema.sql         tabelas, RLS, funções (voto secreto, estatísticas), storage
 supabase/seed.sql           brindes, configurações e votação inicial
 src/middleware.ts           sessão e proteção das páginas
-src/lib/                    clientes Supabase, e-mail (Resend), validação (zod), verificação de uploads
+src/lib/                    clientes Supabase, e-mail (Gmail ou Resend), validação (zod), verificação de uploads
 src/app/                    páginas (bebidas, convidados, músicas, memórias, ideias, imola-do-ano, brindes, perfil, admin)
 src/app/api/                rotas de servidor (contribuições, comprovantes, memórias, WhatsApp, admin)
 tests/                      testes automatizados (node --test)
