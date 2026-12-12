@@ -64,7 +64,9 @@ cp .env.example .env.local
 5. Em **Authentication → URL Configuration**:
    - *Site URL*: `http://localhost:3000` (depois troque pela URL da Vercel)
    - *Redirect URLs*: adicione `http://localhost:3000/**` e `https://SEU-SITE.vercel.app/**`
-6. **Entrada sem senha (link mágico):** ninguém cria conta nem senha. A pessoa coloca nome, e-mail e o código de convite e recebe um link de acesso.
+6. **Entrada sem senha:** ninguém cria conta nem senha. A pessoa coloca nome, e-mail e o código de convite.
+   - **Com código de convite definido**, quem acerta o código entra na hora, sem confirmar o e-mail. O código passa a ser a única prova: quem tiver o código e souber o e-mail de outra pessoa entra como ela. Por isso **administradores sempre entram por link no e-mail**.
+   - **Sem código definido**, todos entram por link no e-mail (link mágico).
    - Em **Authentication → Providers → Email**, deixe *Email* habilitado.
    - Em **Authentication → Sign In / Providers**, **desligue "Allow new users to sign up"**. O site cria o acesso pelo servidor, só depois de conferir o código de convite. Assim ninguém entra direto pela API do Supabase.
    - **Template do e-mail (obrigatório para funcionar em qualquer aparelho):** em **Authentication → Emails → Templates → Magic Link**, use:
@@ -75,7 +77,7 @@ cp .env.example .env.local
      Com esse link, a pessoa pode pedir o acesso no computador e abrir o e-mail no celular, inclusive no navegador interno do Gmail ou WhatsApp.
    - **SMTP (obrigatório):** o envio padrão do Supabase só entrega para membros da organização, poucos e-mails por hora, e não deixa editar o template acima. Configure um SMTP próprio em
      **Authentication → Emails → SMTP Settings**: com Gmail, veja o passo 5; com Resend, host `smtp.resend.com`, porta `465`, usuário `resend`, senha = sua `RESEND_API_KEY`, remetente = o mesmo domínio verificado no Resend.
-   - **Código de convite:** defina em **/admin → Acesso** (ou na variável `INVITE_CODE`) e mande no grupo da festa. Sem código, qualquer pessoa com o endereço do site consegue entrar.
+   - **Código de convite:** defina em **/admin → Acesso** (ou na variável `INVITE_CODE`) e mande só no grupo da festa. Use um código longo e difícil de adivinhar. Sem código, a entrada volta a ser só por link no e-mail, para qualquer pessoa com o endereço do site.
 7. Plano gratuito do Supabase: o limite global de upload é 50 MB, que já é o limite dos vídeos.
 
 ### 4. Tornar-se administrador

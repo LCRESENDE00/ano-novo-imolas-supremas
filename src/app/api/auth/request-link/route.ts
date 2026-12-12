@@ -9,13 +9,16 @@ const schema = z.object({
   invite: z.string().trim().max(100).optional().default(""),
 });
 
-/** Código de convite: o do painel admin tem prioridade; se nenhum estiver definido, a entrada é livre. */
+/** Código de convite: o do painel admin tem prioridade sobre a variável INVITE_CODE. */
 async function inviteCode(admin: ReturnType<typeof createAdminClient>) {
   const { data } = await admin.from("admin_settings").select("value").eq("key", "invite_code").maybeSingle();
   return (data?.value || process.env.INVITE_CODE || "").trim();
 }
 
-// Entrada sem senha: valida o convite, cria a conta (se ainda não existir) e envia o link de acesso por e-mail.
+// Entrada sem senha: valida o convite e cria a conta (se ainda não existir). Depois:
+// - COM código de convite definido: quem acerta o código entra na hora, sem e-mail. O código é a única prova,
+//   então administradores continuam entrando só por link no e-mail (o código sozinho não abre o painel).
+// - SEM código definido: todos entram por link no e-mail, que prova quem é a pessoa.
 // Com "Allow new users to sign up" desligado no Supabase, este é o ÚNICO caminho para entrar.
 export async function POST(request: NextRequest) {
   const parsed = schema.safeParse(await request.json().catch(() => ({})));
@@ -35,6 +38,22 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createClient();
+  const { data: profile } = await admin.from("profiles").select("role").eq("email", email).maybeSingle();
+
+  if (code && profile?.role !== "admin") {
+    // Gera o mesmo token do link mágico e já o confirma aqui: a sessão é criada sem enviar e-mail.
+    const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+    const tokenHash = link?.properties?.hashed_token;
+    const { error: enterError } = tokenHash
+      ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" })
+      : { error: linkError ?? new Error("Token de acesso não gerado.") };
+    if (enterError) {
+      console.error(enterError);
+      return jsonError("Não foi possível liberar seu acesso agora.", 500);
+    }
+    return NextResponse.json({ ok: true, mode: "entered" });
+  }
+
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: { shouldCreateUser: false, emailRedirectTo: `${request.nextUrl.origin}/auth/confirm` },
@@ -43,5 +62,5 @@ export async function POST(request: NextRequest) {
     const limited = /rate|security purposes|seconds/i.test(error.message);
     return jsonError(limited ? "Muitos pedidos seguidos. Espere um minuto e tente de novo." : "Não foi possível enviar o e-mail agora.", limited ? 429 : 500);
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, mode: "link" });
 }

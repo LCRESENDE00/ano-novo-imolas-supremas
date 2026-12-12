@@ -463,11 +463,12 @@ function Access({ value, envSet }: { value: string; envSet: boolean }) {
     <div className="card max-w-2xl space-y-3">
       <h2 className="section-title text-xl">Código de convite</h2>
       <p className="text-sm text-silver">
-        Só entra no site quem digitar este código junto com nome e e-mail. Mande o código no grupo da festa.
-        Sem código, qualquer pessoa com o endereço do site consegue entrar e ver convidados e memórias.
+        Quem digitar este código junto com nome e e-mail entra na hora, sem confirmar o e-mail. Mande o código só no grupo da festa:
+        quem tiver o código e souber o e-mail de outra pessoa consegue entrar como ela. Administradores sempre entram por link no e-mail.
+        Sem código, todos entram por link no e-mail, e qualquer pessoa com o endereço do site pode pedir um.
       </p>
       <div className={cn("rounded-xl p-3 text-sm", active ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200")}>
-        {active ? "✅ Entrada protegida por código." : "⚠️ Entrada livre: defina um código."}
+        {active ? "✅ Entrada na hora, com o código." : "⚠️ Sem código: todos entram por link no e-mail."}
         {!code.trim() && envSet && " (usando a variável INVITE_CODE)"}
       </div>
       <div className="flex gap-2">

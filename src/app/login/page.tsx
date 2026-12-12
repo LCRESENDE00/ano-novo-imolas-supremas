@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { MailCheck } from "lucide-react";
 import { Spinner } from "@/components/ui";
 
-// Entrada sem senha: a pessoa informa nome e e-mail (e o código de convite, se houver) e recebe um link de acesso.
+// Entrada sem senha: nome, e-mail e código de convite. Com o código certo a pessoa entra na hora;
+// administradores (ou todos, se não houver código definido) recebem um link de acesso por e-mail.
 function LoginForm() {
   const params = useSearchParams();
   const linkError = params.get("erro") === "link";
@@ -23,10 +24,16 @@ function LoginForm() {
         body: JSON.stringify(form),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Não foi possível enviar o link.");
+      if (!res.ok) throw new Error(body.error ?? "Não foi possível entrar.");
+      if (body.mode === "entered") {
+        // Navegação completa, para o servidor já ler a sessão recém-criada.
+        const next = params.get("next") ?? "/";
+        window.location.assign(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+        return;
+      }
       setSentTo(form.email.trim().toLowerCase());
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível enviar o link.");
+      toast.error(err instanceof Error ? err.message : "Não foi possível entrar.");
     } finally {
       setLoading(false);
     }
@@ -39,7 +46,7 @@ function LoginForm() {
         <h1 className="font-display text-4xl font-extrabold sm:text-5xl">
           <span className="gold-text">IMOLAS SUPREMAS</span>
         </h1>
-        <p className="mt-3 text-sm text-silver">Sem senha e sem cadastro: coloque seu nome e e-mail e receba o link de acesso 🥂</p>
+        <p className="mt-3 text-sm text-silver">Sem senha e sem cadastro: coloque seu nome, e-mail e o código de convite 🥂</p>
       </div>
 
       {linkError && !sentTo && (
@@ -71,7 +78,7 @@ function LoginForm() {
             <input id="invite" className="input" value={form.invite} onChange={(e) => setForm({ ...form, invite: e.target.value })} placeholder="Enviado pela organização" autoComplete="off" />
           </div>
           <button className="btn-gold w-full" disabled={loading}>
-            {loading && <Spinner />} Receber link de acesso
+            {loading && <Spinner />} Entrar na festa
           </button>
         </form>
       )}
